@@ -1,53 +1,57 @@
-version: "3.3"
-name: jackettio
 services:
-
-  flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
-    container_name: flaresolverr
-    environment:
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-      - LOG_HTML=${LOG_HTML:-false}
-      - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
-    networks:
-      - jackettio
+  jackettio:
+    image: ghcr.io/johnneerdael/jackettio-private:main
+    container_name: jackettio
     restart: unless-stopped
+    environment:
+      - EXTERNAL_AUTH_TOKEN=${EXTERNAL_AUTH_TOKEN}
+      - JACKETT_URL=${JACKETT_URL:-http://jackett:9117}
+      - JACKETT_API_KEY=${JACKETT_API_KEY}
+      - DATA_FOLDER=/data
+    volumes:
+      - jackettio-data:/data
+    env_file:
+      - .env
+    depends_on:
+      - jackett
+    networks:
+      - internal
 
   jackett:
     image: lscr.io/linuxserver/jackett:latest
     container_name: jackett
-    environment:
-      - AUTO_UPDATE=true #optional
-      - RUN_OPTS= #optional
-    depends_on:
-      - flaresolverr
-    networks:
-      - jackettio
     restart: unless-stopped
+    environment:
+      - AUTO_UPDATE=true
     volumes:
       - jackett-config:/config
-      - jackett-downloads:/downloads
-
-  jackettio:
-    image: arvida42/jackettio:latest
-    container_name: jackettio
-    env_file:
-      - .env.production
-    environment:
-      - NODE_ENV=production
-      - DATA_FOLDER=/data
-    depends_on:
-      - jackett
     networks:
-      - jackettio
+      - internal
+
+  caddy:
+    image: caddy:latest
+    container_name: caddy
     restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+      - EXTERNAL_AUTH_TOKEN=${EXTERNAL_AUTH_TOKEN}
     volumes:
-      - jackettio-data:/data
-    
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - jackettio
+    networks:
+      - internal
+
 networks:
-  jackettio:
+  internal:
 
 volumes:
-  jackett-config:
-  jackett-downloads:
   jackettio-data:
+  jackett-config:
+  caddy_data:
+  caddy_config:

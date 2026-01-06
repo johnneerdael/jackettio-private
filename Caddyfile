@@ -1,0 +1,22 @@
+{
+    http_port 80
+    https_port 443
+}
+
+{$DOMAIN} {
+    # Security header for token-based access
+    @has_token query token={$EXTERNAL_AUTH_TOKEN}
+    header @has_token Set-Cookie "site_auth=true; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"
+
+    # Authorization logic
+    @unauthorized {
+        not query token={$EXTERNAL_AUTH_TOKEN}
+        not header Cookie *site_auth=true*
+    }
+
+    # Deny access if unauthorized
+    respond @unauthorized "Access Denied. Please use your secret link." 403
+
+    # Reverse proxy to jackettio
+    reverse_proxy jackettio:4000
+}
